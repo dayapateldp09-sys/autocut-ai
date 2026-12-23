@@ -1,49 +1,261 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AutoCut AI</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #101522;
-      color: white;
-      text-align: center;
-      padding: 25px;
-    }
-    h1 { color: #56e0bd; }
-    .panel {
-      background: #202b40;
-      padding: 22px;
-      border-radius: 16px;
-      margin-top: 25px;
-    }
-    button {
-      background: #56e0bd;
-      color: #101522;
-      border: 0;
-      padding: 14px 22px;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: bold;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCut AI</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101522;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #56e0bd; }
+.panel {
+  background: #202b40;
+  padding: 20px;
+  border-radius: 16px;
+  margin-top: 20px;
+}
+video {
+  width: 100%;
+  border-radius: 10px;
+  margin-top: 15px;
+}
+input {
+  max-width: 100%;
+  margin: 10px 0;
+}
+input[type="number"] {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+}
+button, .download {
+  display: block;
+  width: 100%;
+  background: #56e0bd;
+  color: #101522;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  margin-top: 15px;
+  text-decoration: none;
+}
+button:disabled {
+  opacity: .5;
+}
+label {
+  display: block;
+  margin-top: 15px;
+}
+#status {
+  margin-top: 15px;
+  line-height: 1.5;
+}
+</style>
 </head>
 <body>
-  <h1>AutoCut AI</h1>
-  <p>आपका AI Documentary Video Editor</p>
-  <div class="panel">
-    <h2>अपना Voice-over अपलोड करें</h2>
-    <input type="file" accept="audio/*">
-    <br><br>
-    <h2>अपनी Video अपलोड करें</h2>
-    <input type="file" accept="video/*">
-    <br><br>
-    <button onclick="alert('AutoCut AI का अगला फीचर जल्द जोड़ा जाएगा!')">
-      Start Auto Editing
-    </button>
-  </div>
+
+<h1>🎬 AutoCut AI</h1>
+<p>AI Documentary Video Editor</p>
+
+<div class="panel">
+<h2>वीडियो अपलोड करें</h2>
+
+<input type="file" id="file"
+       accept="video/*">
+
+<video id="video"
+       controls playsinline></video>
+
+<p id="duration"></p>
+
+<label>शुरुआत (सेकंड)</label>
+<input type="number" id="start"
+       value="0" min="0" step="0.1">
+
+<label>अंत (सेकंड)</label>
+<input type="number" id="end"
+       min="0" step="0.1">
+
+<button id="trim" disabled>
+✂️ Trim Video
+</button>
+
+<p id="status" role="status"></p>
+
+<a id="download" class="download"
+   style="display:none">
+📥 Download Video
+</a>
+</div>
+
+<script>
+const file = document.getElementById("file");
+const video = document.getElementById("video");
+const start = document.getElementById("start");
+const end = document.getElementById("end");
+const trim = document.getElementById("trim");
+const status = document.getElementById("status");
+const download = document.getElementById("download");
+const duration = document.getElementById("duration");
+
+let sourceURL = null;
+let outputURL = null;
+
+file.addEventListener("change", () => {
+  trim.disabled = true;
+  download.style.display = "none";
+
+  if (sourceURL) URL.revokeObjectURL(sourceURL);
+  if (outputURL) URL.revokeObjectURL(outputURL);
+
+  if (!file.files.length) return;
+
+  sourceURL = URL.createObjectURL(file.files[0]);
+  video.src = sourceURL;
+  status.textContent = "वीडियो लोड हो रहा है...";
+});
+
+video.addEventListener("loadedmetadata", () => {
+  if (!Number.isFinite(video.duration)) {
+    status.textContent = "वीडियो की अवधि नहीं मिली।";
+    return;
+  }
+
+  duration.textContent =
+    "Duration: " + video.duration.toFixed(1) + " seconds";
+
+  start.value = 0;
+  end.value = video.duration.toFixed(1);
+  trim.disabled = false;
+  status.textContent = "वीडियो तैयार है।";
+});
+
+function seekTo(time) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("वीडियो Seek नहीं हो पाया।"));
+    }, 10000);
+
+    video.addEventListener("seeked", () => {
+      clearTimeout(timer);
+      resolve();
+    }, { once: true });
+
+    video.currentTime = time;
+  });
+}
+
+trim.addEventListener("click", async () => {
+  const s = Number(start.value);
+  const e = Number(end.value);
+
+  if (!Number.isFinite(s) ||
+      !Number.isFinite(e) ||
+      s < 0 || e <= s ||
+      e > video.duration) {
+    alert("सही Start और End Time डालें।");
+    return;
+  }
+
+  if (!video.captureStream ||
+      !window.MediaRecorder) {
+    status.textContent =
+      "इस ब्राउज़र में वीडियो रिकॉर्डिंग समर्थित नहीं है।";
+    return;
+  }
+
+  const mime = [
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ].find(x => MediaRecorder.isTypeSupported(x));
+
+  if (!mime) {
+    status.textContent =
+      "इस मोबाइल में WebM रिकॉर्डिंग समर्थित नहीं है।";
+    return;
+  }
+
+  trim.disabled = true;
+  download.style.display = "none";
+
+  try {
+    video.pause();
+    await seekTo(s);
+
+    const stream = video.captureStream();
+    const chunks = [];
+
+    const recorder = new MediaRecorder(stream, {
+      mimeType: mime
+    });
+
+    recorder.ondataavailable = event => {
+      if (event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    };
+
+    const finished = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = () =>
+        reject(new Error("Recording failed"));
+    });
+
+    recorder.start();
+    await video.play();
+
+    status.textContent = "वीडियो Trim हो रहा है...";
+
+    await new Promise(resolve => {
+      const check = setInterval(() => {
+        if (video.currentTime >= e ||
+            video.ended ||
+            video.paused) {
+          clearInterval(check);
+          resolve();
+        }
+      }, 50);
+    });
+
+    recorder.stop();
+    video.pause();
+    await finished;
+
+    if (!chunks.length) {
+      throw new Error("वीडियो रिकॉर्ड नहीं हुआ।");
+    }
+
+    const blob = new Blob(chunks, {
+      type: mime
+    });
+
+    if (outputURL) URL.revokeObjectURL(outputURL);
+    outputURL = URL.createObjectURL(blob);
+
+    download.href = outputURL;
+    download.download = "AutoCut_Trimmed.webm";
+    download.style.display = "block";
+
+    status.textContent =
+      "✅ वीडियो तैयार है! Download दबाएँ।";
+
+  } catch (error) {
+    status.textContent =
+      "❌ " + error.message;
+  } finally {
+    trim.disabled = false;
+  }
+});
+</script>
 </body>
 </html>
