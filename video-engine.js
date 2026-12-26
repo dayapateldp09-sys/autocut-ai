@@ -46,3 +46,97 @@ function getKeepSegments(duration, silences) {
 window.AutoCutEngine = {
   getKeepSegments
 };
+
+// Experimental AutoCut Renderer
+// Uses browser recording where supported.
+
+async function renderAutoCut(video, segments) {
+  if (!segments || !segments.length) {
+    throw new Error("No video segments selected");
+  }
+
+  if (!video.captureStream || !window.MediaRecorder) {
+    throw new Error(
+      "Browser video recording is not supported"
+    );
+  }
+
+  const mime = [
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ].find(type => MediaRecorder.isTypeSupported(type));
+
+  if (!mime) {
+    throw new Error("WebM recording is not supported");
+  }
+
+  video.pause();
+
+  const stream = video.captureStream();
+  const chunks = [];
+
+  const recorder = new MediaRecorder(stream, {
+    mimeType: mime
+  });
+
+  recorder.ondataavailable = event => {
+    if (event.data.size > 0) {
+      chunks.push(event.data);
+    }
+  };
+
+  const finished = new Promise((resolve, reject) => {
+    recorder.onstop = resolve;
+    recorder.onerror = () =>
+      reject(new Error("Recording failed"));
+  });
+
+  async function seek(time) {
+    video.currentTime = time;
+
+    await new Promise(resolve => {
+      video.addEventListener(
+        "seeked",
+        resolve,
+        { once: true }
+      );
+    });
+  }
+
+  recorder.start();
+
+  try {
+    for (const segment of segments) {
+      await seek(segment.start);
+      await video.play();
+
+      await new Promise(resolve => {
+        const timer = setInterval(() => {
+          if (
+            video.currentTime >= segment.end ||
+            video.ended
+          ) {
+            clearInterval(timer);
+            video.pause();
+            resolve();
+          }
+        }, 50);
+      });
+    }
+  } finally {
+    if (recorder.state !== "inactive") {
+      recorder.stop();
+    }
+    video.pause();
+  }
+
+  await finished;
+
+  if (!chunks.length) {
+    throw new Error("No video output generated");
+  }
+
+  return new Blob(chunks, { type: mime });
+}
+
+window.AutoCutEngine.renderAutoCut = renderAutoCut;
