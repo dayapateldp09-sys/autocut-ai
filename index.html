@@ -257,84 +257,6 @@ trim.addEventListener("click", async () => {
   }
 });
 </script>
-  <div class="panel">
-  <h2>🤖 Auto Silence Detection</h2>
-  <p>वीडियो में खामोशी वाले हिस्से खोजें</p>
-  <button id="detectSilence">
-    🔍 Detect Silence
-  </button>
-  <p id="silenceResult"></p>
-</div>
-
-<script>
-document.getElementById("detectSilence")
-.addEventListener("click", async () => {
-  const result = document.getElementById("silenceResult");
-  const selectedFile = document.getElementById("file").files[0];
-
-  if (!selectedFile) {
-    result.textContent = "पहले वीडियो चुनें।";
-    return;
-  }
-
-  result.textContent = "आवाज का विश्लेषण हो रहा है...";
-
-  try {
-    const audioContext = new AudioContext();
-    const buffer = await selectedFile.arrayBuffer();
-    const audio = await audioContext.decodeAudioData(buffer);
-
-    const samples = audio.getChannelData(0);
-    const sampleRate = audio.sampleRate;
-    const windowSize = Math.floor(sampleRate * 0.1);
-
-    let silenceStart = null;
-    const silences = [];
-
-    for (let i = 0; i < samples.length; i += windowSize) {
-      let sum = 0;
-      const count = Math.min(windowSize, samples.length - i);
-
-      for (let j = 0; j < count; j++) {
-        sum += samples[i + j] ** 2;
-      }
-
-      const rms = Math.sqrt(sum / count);
-      const time = i / sampleRate;
-
-      if (rms < 0.015) {
-        if (silenceStart === null) silenceStart = time;
-      } else if (silenceStart !== null) {
-        if (time - silenceStart >= 0.7) {
-          silences.push(
-            `${silenceStart.toFixed(1)}s - ${time.toFixed(1)}s`
-          );
-        }
-        silenceStart = null;
-      }
-    }
-
-    if (silenceStart !== null) {
-      const end = samples.length / sampleRate;
-      if (end - silenceStart >= 0.7) {
-        silences.push(
-          `${silenceStart.toFixed(1)}s - ${end.toFixed(1)}s`
-        );
-      }
-    }
-
-    result.textContent = silences.length
-      ? "खामोशी मिली: " + silences.join(", ")
-      : "कोई लंबी खामोशी नहीं मिली।";
-
-    await audioContext.close();
-
-  } catch (error) {
-    result.textContent =
-      "इस वीडियो की आवाज ब्राउज़र में पढ़ी नहीं जा सकी।";
-  }
-});
-</script>
 <div class="panel">
   <h2>🤖 Auto Silence Detection</h2>
   <p>वीडियो में खामोशी वाले हिस्से खोजें</p>
@@ -413,6 +335,5 @@ document.getElementById("detectSilence")
   }
 });
 </script>
-
 </body>
 </html>
