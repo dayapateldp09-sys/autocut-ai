@@ -364,9 +364,24 @@ document.getElementById("autoCutBtn")
     return;
   }
 
-  status.textContent =
-    silences.length +
-    " खामोशी वाले हिस्से मिले। अगला चरण वीडियो कटिंग है।";
+  const video = document.getElementById("video");
+
+const keepSegments = window.AutoCutEngine.getKeepSegments(
+  video.duration,
+  silences
+);
+
+window.keepSegments = keepSegments;
+
+const totalDuration = keepSegments.reduce(
+  (sum, segment) => sum + segment.end - segment.start,
+  0
+);
+
+status.textContent =
+  "✅ " + keepSegments.length +
+  " हिस्से रखने हैं। नई वीडियो लगभग " +
+  totalDuration.toFixed(1) + " सेकंड की होगी।";
 });
 </script>
 <script src="./video-engine.js"></script>
