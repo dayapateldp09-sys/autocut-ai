@@ -341,5 +341,34 @@ document.getElementById("detectSilence")
   }
 });
 </script>
+  <div class="panel">
+  <h2>✂️ Automatic Video Cutting</h2>
+  <p>पहले Detect Silence दबाएँ।</p>
+
+  <button id="autoCutBtn">
+    🤖 Auto Cut Video
+  </button>
+
+  <p id="autoCutStatus"></p>
+</div>
+
+<script>
+document.getElementById("autoCutBtn")
+.addEventListener("click", () => {
+  const status = document.getElementById("autoCutStatus");
+  const silences = window.detectedSilences;
+
+  if (!silences) {
+    status.textContent =
+      "पहले Detect Silence बटन दबाएँ।";
+    return;
+  }
+
+  status.textContent =
+    silences.length +
+    " खामोशी वाले हिस्से मिले। अगला चरण वीडियो कटिंग है।";
+});
+</script>
+
 </body>
 </html>
