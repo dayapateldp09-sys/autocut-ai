@@ -323,7 +323,11 @@ document.getElementById("detectSilence")
       }
     }
 
-    window.detectedSilences = silences;
+    window.detectedSilences = silences.map(item => {
+  const [start, end] = item.split(" - ").map(v => parseFloat(v));
+  return { start, end };
+});
+
     
     result.textContent = silences.length
       ? "खामोशी मिली: " + silences.join(", ")
