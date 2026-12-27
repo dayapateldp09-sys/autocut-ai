@@ -385,5 +385,75 @@ status.textContent =
 });
 </script>
 <script src="./video-engine.js"></script>
+  <div class="panel">
+  <h2>🎬 AutoCut Rendering</h2>
+  <button id="renderAutoBtn">
+    🤖 Render Auto Cut
+  </button>
+
+  <p id="renderStatus" role="status"></p>
+
+  <video id="editedPreview"
+         controls playsinline
+         style="display:none"></video>
+
+  <a id="editedDownload"
+     class="download"
+     style="display:none">
+    📥 Download Edited Video
+  </a>
+</div>
+
+<script>
+let editedURL = null;
+
+document.getElementById("renderAutoBtn")
+.addEventListener("click", async () => {
+  const btn = document.getElementById("renderAutoBtn");
+  const status = document.getElementById("renderStatus");
+  const preview = document.getElementById("editedPreview");
+  const download = document.getElementById("editedDownload");
+  const video = document.getElementById("video");
+  const segments = window.keepSegments;
+
+  if (!segments || !segments.length) {
+    status.textContent =
+      "पहले Detect Silence और Auto Cut Video दबाएँ।";
+    return;
+  }
+
+  btn.disabled = true;
+  preview.style.display = "none";
+  download.style.display = "none";
+  status.textContent = "वीडियो रेंडर हो रहा है...";
+
+  try {
+    if (!window.AutoCutEngine?.renderAutoCut) {
+      throw new Error("Video engine लोड नहीं हुआ।");
+    }
+
+    const blob = await window.AutoCutEngine
+      .renderAutoCut(video, segments);
+
+    if (editedURL) URL.revokeObjectURL(editedURL);
+    editedURL = URL.createObjectURL(blob);
+
+    preview.src = editedURL;
+    preview.style.display = "block";
+
+    download.href = editedURL;
+    download.download = "AutoCut_Edited.webm";
+    download.style.display = "block";
+
+    status.textContent =
+      "✅ वीडियो तैयार है! Preview देखें।";
+
+  } catch (error) {
+    status.textContent = "❌ " + error.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
 </body>
 </html>
