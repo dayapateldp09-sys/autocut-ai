@@ -110,18 +110,26 @@ async function renderAutoCut(video, segments) {
       await seek(segment.start);
       await video.play();
 
-      await new Promise(resolve => {
-        const timer = setInterval(() => {
-          if (
-            video.currentTime >= segment.end ||
-            video.ended
-          ) {
-            clearInterval(timer);
-            video.pause();
-            resolve();
-          }
-        }, 50);
-      });
+       await new Promise((resolve, reject) => {
+  const started = Date.now();
+
+  const timer = setInterval(() => {
+    if (
+      video.currentTime >= segment.end ||
+      video.ended
+    ) {
+      clearInterval(timer);
+      video.pause();
+      resolve();
+    }
+
+    if (Date.now() - started > 30000) {
+      clearInterval(timer);
+      video.pause();
+      reject(new Error("Rendering timeout"));
+    }
+  }, 50);
+});
     }
   } finally {
     if (recorder.state !== "inactive") {
