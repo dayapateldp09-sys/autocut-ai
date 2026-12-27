@@ -92,16 +92,28 @@ async function renderAutoCut(video, segments) {
   });
 
   async function seek(time) {
-    video.currentTime = time;
-
-    await new Promise(resolve => {
-      video.addEventListener(
-        "seeked",
-        resolve,
-        { once: true }
-      );
-    });
+  if (Math.abs(video.currentTime - time) < 0.05) {
+    return;
   }
+
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      video.removeEventListener("seeked", onSeeked);
+      reject(new Error("Video seek timeout"));
+    }, 10000);
+
+    function onSeeked() {
+      clearTimeout(timeout);
+      resolve();
+    }
+
+    video.addEventListener("seeked", onSeeked, {
+      once: true
+    });
+
+    video.currentTime = time;
+  });
+}
 
   recorder.start();
 
